@@ -1,8 +1,6 @@
 # Stage 1: Build
 FROM ubuntu:26.04 AS build
 
-# TLS roots for HTTPS downloads (model fetch from HuggingFace); the plain
-# ubuntu image ships none.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates && \
     rm -rf /var/lib/apt/lists/*
