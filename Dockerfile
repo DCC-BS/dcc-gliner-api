@@ -1,5 +1,11 @@
 # Stage 1: Build
-FROM nvidia/cuda:13.5.0-runtime-ubuntu24.04 AS build
+FROM ubuntu:26.04 AS build
+
+# TLS roots for HTTPS downloads (model fetch from HuggingFace); the plain
+# ubuntu image ships none.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:0.11.31 /uv /uvx /bin/
 
@@ -36,13 +42,25 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
 # Stage 2: Runtime
-FROM nvidia/cuda:13.5.0-runtime-ubuntu24.04
+FROM ubuntu:26.04
 
 ENV TZ=Europe/Zurich
+
+# No CUDA in the base image: torch loads the CUDA libraries from the nvidia-*
+# wheels in the venv. The NVIDIA container toolkit injects the driver at
+# runtime and needs these two to know what to mount.
+ENV NVIDIA_VISIBLE_DEVICES=all
+ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
+
+# TLS roots for HTTPS downloads (model fetch from HuggingFace); the plain
+# ubuntu image ships none.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
 # Replace the default ubuntu user (member of sudo group) with a locked-down app user
 RUN userdel -r ubuntu && \
